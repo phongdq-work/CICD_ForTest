@@ -1,0 +1,91 @@
+name: Reusable Node PR CI
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: "Node.js version (e.g. 22, 26.13.1)"
+        required: false
+        type: string
+        default: "22"
+      install-mode:
+        description: "Dependency install mode: none | npm-ci"
+        required: false
+        type: string
+        default: "none"
+      test-mode:
+        description: "Test command mode: node-test | npm-test | npm-test-and-build"
+        required: false
+        type: string
+        default: "node-test"
+      working-directory:
+        description: "Relative working directory inside repository"
+        required: false
+        type: string
+        default: "."
+
+permissions:
+  contents: read
+
+jobs:
+  node-ci:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate workflow inputs
+        shell: bash
+        env:
+          INSTALL_MODE: ${{ inputs.install-mode }}
+          TEST_MODE: ${{ inputs.test-mode }}
+          WORKDIR: ${{ inputs.working-directory }}
+        run: |
+          set -euo pipefail
+          case "$INSTALL_MODE" in
+            none|npm-ci) ;;
+            *) echo "Unsupported install-mode: $INSTALL_MODE" >&2; exit 1 ;;
+          esac
+          case "$TEST_MODE" in
+            node-test|npm-test|npm-test-and-build) ;;
+            *) echo "Unsupported test-mode: $TEST_MODE" >&2; exit 1 ;;
+          esac
+          if [[ "$WORKDIR" = /* || "$WORKDIR" == *".."* ]]; then
+            echo "Invalid working-directory: $WORKDIR" >&2
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install dependencies (if enabled)
+        if: ${{ inputs.install-mode == 'npm-ci' }}
+        working-directory: ${{ inputs.working-directory }}
+        shell: bash
+        run: npm ci --ignore-scripts
+
+      - name: Run tests
+        working-directory: ${{ inputs.working-directory }}
+        shell: bash
+        env:
+          TEST_MODE: ${{ inputs.test-mode }}
+        run: |
+          set -euo pipefail
+          case "$TEST_MODE" in
+            node-test)
+              node --test
+              ;;
+            npm-test)
+              npm test
+              ;;
+            npm-test-and-build)
+              npm test
+              npm run build
+              ;;
+          esac

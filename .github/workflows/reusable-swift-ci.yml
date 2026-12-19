@@ -1,0 +1,66 @@
+name: Reusable Swift PR CI
+
+on:
+  workflow_call:
+    inputs:
+      swift-mode:
+        description: "Swift CI mode: test | build-and-test"
+        required: false
+        type: string
+        default: "test"
+      working-directory:
+        description: "Relative working directory containing Package.swift"
+        required: false
+        type: string
+        default: "."
+
+permissions:
+  contents: read
+
+jobs:
+  swift-ci:
+    name: swift-test
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate workflow inputs
+        shell: bash
+        env:
+          SWIFT_MODE: ${{ inputs.swift-mode }}
+          WORKDIR: ${{ inputs.working-directory }}
+        run: |
+          set -euo pipefail
+          case "$SWIFT_MODE" in
+            test|build-and-test) ;;
+            *) echo "Unsupported swift-mode: $SWIFT_MODE" >&2; exit 1 ;;
+          esac
+          if [[ "$WORKDIR" = /* || "$WORKDIR" == *".."* ]]; then
+            echo "Invalid working-directory: $WORKDIR" >&2
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show Swift toolchain version
+        shell: bash
+        run: swift --version
+
+      - name: Run Swift CI
+        working-directory: ${{ inputs.working-directory }}
+        shell: bash
+        env:
+          SWIFT_MODE: ${{ inputs.swift-mode }}
+        run: |
+          set -euo pipefail
+          case "$SWIFT_MODE" in
+            test)
+              swift test
+              ;;
+            build-and-test)
+              swift build
+              swift test
+              ;;
+          esac
