@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../.github/workflows/pr-ci-test.yml', import.meta.url), 'utf8');
 test('workflow has only approved PR events, branch, read permission and bounded concurrency', () => {
-  assert.match(source, /^on:\n  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]\n    branches: \[integration\]/m);
+  assert.match(source, /^on:\n  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]\n    branches: \[integration, main\]/m);
   assert.match(source, /^permissions:\n  contents: read\n/m);
   assert.equal((source.match(/permissions:/g) ?? []).length, 1);
   assert.doesNotMatch(source, /:\s*write\s*$|pull_request_target|workflow_run|workflow_dispatch|push:/im);
