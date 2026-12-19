@@ -1,0 +1,13 @@
+{
+  "name": "aiit-cicd",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Controlled CI/CD & read-only queue tooling (Node.js ESM, zero external dependencies)",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

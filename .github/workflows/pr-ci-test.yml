@@ -1,0 +1,56 @@
+name: PR CI test
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [integration]
+permissions:
+  contents: read
+concurrency:
+  group: pr-ci-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Verify checked out HEAD
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - name: Test exact PR HEAD
+        id: tests
+        run: node --test
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify merge candidate composition
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_MERGE: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_MERGE"
+          test "$(git show -s --format=%P HEAD)" = "$EXPECTED_BASE $EXPECTED_HEAD"
+      - name: Test merge candidate
+        id: merge_tests
+        run: node --test
+      - name: Write bounded summary
+        if: always()
+        env:
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+          MERGE_OUTCOME: ${{ steps.merge_tests.outcome }}
+        run: |
+          case "$TEST_OUTCOME/$MERGE_OUTCOME" in
+            success/success) printf '%s\n' 'Unit and scoped regression: PASS (node --test).' >> "$GITHUB_STEP_SUMMARY" ;;
+            *) printf '%s\n' 'Unit and scoped regression: NON-PASS. Read native job evidence.' >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
